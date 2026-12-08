@@ -26,16 +26,14 @@ The commands below use `toit`. If you use Jaguar, replace the leading
 You will need:
 
 - The Air780E board.
-- A USB data cable with accessible wires, or a USB breakout exposing
-  5V, GND, D+, and D−. A USB-to-UART adapter cannot replace this connection.
+- A USB breakout exposing 5V, GND, D+, and D−, or a spare USB data cable.
+  You can cut off the device end of an unplugged cable and strip the
+  conductors. A USB-to-UART adapter cannot replace this connection.
 - Jumper wires, including an EN-to-5V jumper and a removable jumper
   between BOOT and GND.
-- A computer with a USB port.
+- A computer and a USB hub. Use the hub between the board and the computer
+  because a wiring mistake can damage a USB port.
 - The [EC618 firmware envelope for Toit v2.0.0](https://github.com/toitlang/envelopes/releases/download/v2.0.0/firmware-ec618.envelope.gz).
-- [OpenLuat's ectool](https://pypi.org/project/ectool/), which the SDK
-  calls to transfer firmware over USB. With [pipx](https://pipx.pypa.io/stable/installation/)
-  installed, run `pipx install ectool` and make sure `ectool --help` works
-  in your terminal.
 
 The LED example does not need a SIM card, a cellular connection, or an
 external LED. We will enter flashing mode manually with a jumper.
@@ -56,9 +54,11 @@ Check that Toit can find the USB flasher before connecting the board.
 toit tool firmware -e firmware-ec618.envelope tool ectool
 ```
 
-The command prints the path to `ectool`. If Toit reports
-`cannot find ectool`, make sure the directory containing the executable
-is on your `PATH`, or set `ECTOOL_PATH` to the full executable path.
+The command prints the path to the USB flasher. If Toit reports
+`cannot find ectool`, install [OpenLuat's ectool](https://pypi.org/project/ectool/)
+with `pipx install ectool` and try again. The Toit v2.0.0 Linux SDK archive
+requires this separate installation. Put the executable on your `PATH`
+or set `ECTOOL_PATH` to its full path.
 
 ## Connect USB
 
@@ -74,9 +74,9 @@ both flashing and normal operation.
 
 </Note>
 
-Connect the USB breakout to the board as follows:
+Connect the USB breakout or cable wires to the board as follows:
 
-| USB breakout | Air780E board |
+| USB signal | Air780E board |
 | --- | --- |
 | 5V / VBUS | 5V, with a jumper from 5V to EN |
 | GND | GND |
@@ -150,7 +150,7 @@ Air780E module uses the opposite polarity.
 
 1. Keep USB disconnected and verify that EN is connected to 5V.
 2. Connect the board's BOOT pin to GND with the removable jumper.
-3. Start flashing the envelope on the computer:
+3. Prepare the flash command in your terminal. Keep it ready to run.
 
    ```shell
    toit tool firmware -e net-led.envelope flash --port=usb
@@ -162,9 +162,9 @@ Air780E module uses the opposite polarity.
    jag toit tool firmware -e net-led.envelope flash --port=usb
    ```
 
-4. When the flasher prints `Searching for USB Boot COM`, connect the USB
-   cable to the computer with BOOT still grounded. The board enters
-   download mode and the flasher finds it.
+4. With BOOT still grounded, plug the USB cable into the hub. As soon as
+   the computer detects the board, run the prepared command. The boot
+   ROM only stays in download mode briefly.
 5. Keep the board powered and leave the jumper in place until the flasher
    prints `burn ok`.
 
@@ -191,9 +191,8 @@ sequence. The LED should blink faster.
 
 - **Toit cannot find the board:** unplug USB, check the EN-to-5V jumper
   and the four USB connections, and repeat the sequence with BOOT grounded
-  before power is applied. Start the flash command before plugging in the
-  board. Check that the cable carries data and that your user has permission
-  to access the USB device.
+  before power is applied. Check that the cable carries data and that
+  your user has permission to access the USB device.
 - **Linux reports `Permission denied` after finding the board:** check
   that your user can open the bootloader's USB serial device. If permissions
   are already set up, reconnect with `BOT` grounded and start the flash
