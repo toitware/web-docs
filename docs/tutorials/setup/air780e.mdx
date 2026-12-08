@@ -1,0 +1,208 @@
+import BoardSimSide from "../../_images/air780e/board-sim-side.jpg";
+import UsbFlashing from "../../_images/air780e/usb-flashing.jpg";
+import UsbNormal from "../../_images/air780e/usb-normal.jpg";
+import UsbWires from "../../_images/air780e/usb-wires.jpg";
+
+# Flash an Air780E board
+
+In this tutorial we will connect an Air780E development board to USB,
+flash it with Toit, and blink its built-in NET LED.
+
+We use the small Air780E full-I/O board with 12 header pins whose
+labels include `+5V`, `GND`, `DP`, `DN`, `NET`, `BOT`, `TXD`, `RXD`,
+`EN`, and `BAT`. The board marks the BOOT pin as `BOT`.
+Other Air780E boards have different power and boot circuits.
+
+<img src={BoardSimSide} alt="SIM-slot side of the 12-pin Air780E development board, with two rows of six pins." width="320" />
+
+## Prerequisites
+
+Use the [Toit v2.0.0 SDK](https://github.com/toitlang/toit/releases/tag/v2.0.0)
+or [Jaguar v1.73.0](https://github.com/toitlang/jaguar/releases/tag/v1.73.0),
+which includes that SDK. Run `toit version` or `jag toit version` to check.
+The commands below use `toit`. If you use Jaguar, replace the leading
+`toit` with `jag toit` in each command.
+
+You will need:
+
+- The Air780E board.
+- A USB breakout exposing 5V, GND, D+, and D−, or a spare USB data cable.
+  You can cut off the device end of an unplugged cable and strip the
+  conductors. A USB-to-UART adapter cannot replace this connection.
+- Jumper wires, including an EN-to-5V jumper and a removable jumper
+  between BOOT and GND.
+- A computer and a USB hub. Use the hub between the board and the computer
+  because a wiring mistake can damage a USB port.
+- The [EC618 firmware envelope for Toit v2.0.0](https://github.com/toitlang/envelopes/releases/download/v2.0.0/firmware-ec618.envelope.gz).
+
+The LED example does not need a SIM card, a cellular connection, or an
+external LED. We will enter flashing mode manually with a jumper.
+
+## Create the project
+
+Create a folder for this tutorial. Decompress the downloaded
+`firmware-ec618.envelope.gz` into that folder, so it contains
+`firmware-ec618.envelope`. Open a terminal there, for example the
+integrated terminal in Visual Studio Code.
+
+Use the EC618 envelope that matches your SDK version. It includes firmware
+for both the application processor and the cellular processor.
+
+Check that Toit can find the USB flasher before connecting the board.
+
+```shell
+toit tool firmware -e firmware-ec618.envelope tool ectool
+```
+
+The command prints the path to the USB flasher. If Toit reports
+`cannot find ectool`, install [OpenLuat's ectool](https://pypi.org/project/ectool/)
+with `pipx install ectool` and try again. The Toit v2.0.0 Linux SDK archive
+requires this separate installation. Put the executable on your `PATH`
+or set `ECTOOL_PATH` to its full path.
+
+## Connect USB
+
+Disconnect the USB cable from the computer before wiring the board.
+Leave BAT disconnected; this tutorial powers the board from USB only.
+
+<Note type="warning">
+
+**Connect EN to 5V before connecting USB power. Do not leave EN floating.**
+This enables the board's on-board buck converter. Omitting this connection
+can damage the USB port or hub. Keep the EN-to-5V jumper connected during
+both flashing and normal operation.
+
+</Note>
+
+Connect the USB breakout or cable wires to the board as follows:
+
+| USB signal | Air780E board |
+| --- | --- |
+| 5V / VBUS | 5V, with a jumper from 5V to EN |
+| GND | GND |
+| D+ / DP | DP |
+| D− / DM / DN | DN |
+
+<img src={UsbWires} alt="USB wiring from left to right on the board: red to +5V, black to GND, green to DP, and white to DN." width="440" />
+
+The cable in the photo uses a common USB 2.0 color scheme. Red is VBUS,
+black is GND, green is D+, and white is D−.
+Keep the USB data wires short and together. If you use a cut USB cable,
+identify each wire by continuity to the USB connector with the cable
+unplugged. Wire colors can vary.
+
+Leave NET, TXD, RXD, and BAT unconnected for this example. The NET LED
+is already wired on the board.
+
+## Write the program
+
+Create a file called `net-led.toit` in your tutorial folder:
+
+```toit
+import gpio
+
+main:
+  led := gpio.Pin 47 --output
+  while true:
+    led.set 1
+    sleep --ms=500
+    led.set 0
+    sleep --ms=500
+```
+
+On the EC618, Toit's pin numbers are **physical chip pad numbers**.
+The NET LED is controlled by pad 47, also called logical GPIO27.
+Use `gpio.Pin 47`, even if a pinout calls the signal GPIO27.
+This is not contact 47 on the Air780E module or the board's connector.
+
+The loop alternates between high and low every half second, giving one
+complete blink per second.
+
+On the board tested here, we observed the NET signal switch between 0 V
+and about 2 V relative to GND.
+
+## Prepare the firmware envelope
+
+We will install the program into a firmware envelope so that it starts
+automatically when the board boots. Compile it to a snapshot:
+
+```shell
+toit compile --snapshot -o net-led.snapshot net-led.toit
+```
+
+Install the snapshot into a copy of the envelope:
+
+```shell
+toit tool firmware -e firmware-ec618.envelope container install -o net-led.envelope net-led net-led.snapshot
+```
+
+Finish these steps before entering flashing mode, since the boot ROM only
+waits briefly for a flasher.
+
+## Flash the board
+
+Flashing replaces the board's application and cellular firmware and
+preserves its bootloader. The sequence below uses the **BOOT header pin
+on the 12-pin development board, marked `BOT`**. The USB_BOOT signal on a bare
+Air780E module uses the opposite polarity.
+
+<img src={UsbFlashing} alt="The Air780E wired for flashing. The purple jumper connects the BOT pin to ground." width="440" />
+
+1. Keep USB disconnected and verify that EN is connected to 5V.
+2. Connect the board's BOOT pin to GND with the removable jumper.
+3. Prepare the flash command in your terminal. Keep it ready to run.
+
+   ```shell
+   toit tool firmware -e net-led.envelope flash --port=usb
+   ```
+
+   With Jaguar, use:
+
+   ```shell
+   jag toit tool firmware -e net-led.envelope flash --port=usb
+   ```
+
+4. With BOOT still grounded, plug the USB cable into the hub. As soon as
+   the computer detects the board, run the prepared command. The boot
+   ROM only stays in download mode briefly.
+5. Keep the board powered and leave the jumper in place until the flasher
+   prints `burn ok`.
+
+Toit requires a `--port` value. Use the literal value `usb` here because
+the flasher discovers the bootloader's USB interface automatically.
+In Jaguar v1.73.0, `jag flash` is for ESP32 boards. Use `jag toit tool firmware`
+for the Air780E.
+
+## Run the program
+
+Disconnect USB power, remove the BOOT-to-GND jumper, and reconnect USB.
+**Keep EN connected to 5V for normal operation too.**
+
+<img src={UsbNormal} alt="The Air780E wired for normal operation. The yellow jumper connects EN to 5V, and BOT is left open." width="440" />
+
+The NET LED should now blink once per second. The program is installed
+as a boot container, so it starts again after each power cycle.
+
+Try changing both sleeps to `sleep --ms=100`. Compile, install into a
+fresh copy of `firmware-ec618.envelope`, and repeat the flashing
+sequence. The LED should blink faster.
+
+## Troubleshooting
+
+- **Toit cannot find the board:** unplug USB, check the EN-to-5V jumper
+  and the four USB connections, and repeat the sequence with BOOT grounded
+  before power is applied. Check that the cable carries data and that
+  your user has permission to access the USB device.
+- **Linux reports `Permission denied` after finding the board:** check
+  that your user can open the bootloader's USB serial device. If permissions
+  are already set up, reconnect with `BOT` grounded and start the flash
+  command as soon as Linux has detected the board.
+- **Flashing starts but fails:** check the USB wiring and power supply.
+  Keep the data pair short, use a reliable cable, and keep power connected
+  throughout the transfer.
+- **Flashing succeeds but the LED does not blink:** disconnect power,
+  remove the BOOT jumper, and power up again with EN still connected to 5V.
+  Verify that you flashed `net-led.envelope`, and that the code uses pad 47.
+
+For more about installing programs into envelopes, see the
+[SDK container tutorial](/tutorials/containers/toit-sdk).
