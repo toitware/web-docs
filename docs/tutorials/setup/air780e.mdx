@@ -130,9 +130,10 @@ automatically when the board boots. Compile it to a snapshot:
 toit compile --snapshot -o net-led.snapshot net-led.toit
 ```
 
-Install the snapshot into a copy of the envelope:
+Install the snapshot as a boot container.
 
 ```shell
+# Write the modified envelope to net-led.envelope and keep the downloaded file intact.
 toit tool firmware -e firmware-ec618.envelope container install -o net-led.envelope net-led net-led.snapshot
 ```
 
