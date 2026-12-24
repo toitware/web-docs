@@ -122,6 +122,35 @@ main:
 The ESP32 will go to sleep for three minutes, or wake up if it
 registers a touch on pin 32.
 
+## Measure, send, and sleep
+A typical battery-powered device wakes up, measures something, sends the value
+to a server, and goes back to sleep. Things can go wrong while it is awake: the
+sensor might not respond, the WiFi might be gone, or the server might not
+answer. If the program ends with an exception, then it never reaches the call to
+`deep-sleep`: the device stays awake if another container, like Jaguar, is still
+running, and otherwise sleeps without ever waking up again. If the program waits
+forever, then it drains the battery.
+
+Therefore, always limit the time, and go to sleep in all cases:
+
+```toit
+import esp32
+
+SLEEP-TIME ::= Duration --m=10
+
+main:
+  catch --trace:
+    with-timeout --ms=30_000:
+      measure-and-send
+  esp32.deep-sleep SLEEP-TIME
+
+measure-and-send:
+  // Read the sensor, connect to the server, and send the value.
+```
+
+The `with-timeout` aborts the block after 30 seconds by throwing an exception,
+and the `catch --trace` prints exceptions to the serial output and continues.
+
 ## Power consumption
 When the ESP32 is in deep sleep it only consumes about 10µA. However,
 this assumes that no other components are drawing any power. There are

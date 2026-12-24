@@ -11,6 +11,7 @@ UPDATE-URL := "http://<YOUR_IP>:8000/ota.bin"
 
 install-firmware reader/io.Reader -> none:
   firmware-size := reader.content-size
+  if not firmware-size: throw "The server didn't send the size of the firmware"
   print "installing firmware with $firmware-size bytes"
   written-size := 0
   writer := firmware.FirmwareWriter 0 firmware-size
@@ -33,6 +34,8 @@ main:
   client := http.Client network
   try:
     response := client.get --uri=UPDATE-URL
+    if response.status-code != http.STATUS-OK:
+      throw "Download failed: $response.status-code $response.status-message"
     install-firmware response.body
   finally:
     client.close

@@ -35,4 +35,6 @@ class Connection extends ServiceResourceProxy:
     return channel_.receive
 
   on-notified_ notification/any -> none:
-    channel_.send notification
+    // Don't wait if the channel is full. If nobody receives the messages, they
+    // would otherwise pile up until the device runs out of memory.
+    if not channel_.try-send notification: print "Dropped: $notification"
