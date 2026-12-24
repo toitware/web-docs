@@ -165,12 +165,23 @@ main:
       response-writer.out.write INDEX-HTML
     else if request.path == "/ws":
       web-socket := server.web-socket request response-writer
-      clients.add web-socket
-      while data := web-socket.receive:
-        clients.do: it.send data
-      clients.remove web-socket
+      // The result is null if the request isn't a WebSocket request.
+      if web-socket: chat web-socket clients
     else:
       response-writer.write-headers http.STATUS-NOT-FOUND --message="Not Found"
+
+chat web-socket/http.WebSocket clients/List -> none:
+  clients.add web-socket
+  try:
+    while data := web-socket.receive:
+      // Use a copy, since clients can come and go while we are sending.
+      clients.copy.do: | client/http.WebSocket |
+        // A client that is gone, or that doesn't read its messages, must not
+        // affect the others.
+        exception := catch: with-timeout --ms=5_000: client.send data
+        if exception: clients.remove client
+  finally:
+    clients.remove web-socket
 ```
 
 We start by creating a new server on an ephemeral port. We then print
@@ -188,8 +199,17 @@ The `listen` callback simply dispatches on the path:
 - `/ws` for the WebSocket endpoint.
 
 The websocket branch takes the existing request and upgrades it to a
-WebSocket. After that, we can use the WebSocket to send and receive
-messages.
+WebSocket. After that, the `chat` function uses the WebSocket to send and
+receive messages.
+
+A client can disappear at any time: the browser is closed, or the WiFi
+connection is lost. The `finally` clause makes sure that such a client is
+removed from the list, and the `catch` that the message still reaches the
+other clients.
+
+Each open WebSocket occupies one of the `max-tasks` tasks. With 5 of them, a
+sixth browser can't even load the page. Increase the number if you expect more
+users.
 
 ## Conclusion
 We have now created a simple chat server that can be accessed from a

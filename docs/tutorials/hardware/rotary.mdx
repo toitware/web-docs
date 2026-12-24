@@ -89,7 +89,7 @@ SW-PIN ::= 25
 
 main:
   // Set up the switch pin and the counter.
-  sw := gpio.Pin SW-PIN --input --pull-down
+  sw := gpio.Pin SW-PIN --input --pull-up
 
   // Since we only need one channel, we can just configure the channel while
   // creating the pulse counter. If multiple channels are changing a

@@ -346,7 +346,9 @@ class Connection extends ServiceResourceProxy:
     return channel_.receive
 
   on-notified_ notification/any -> none:
-    channel_.send notification
+    // Don't wait if the channel is full. If nobody receives the messages, they
+    // would otherwise pile up until the device runs out of memory.
+    if not channel_.try-send notification: print "Dropped: $notification"
 ```
 
 The client code is typically the most human readable code as it is
@@ -367,7 +369,8 @@ can receive notifications from the provider. These are handled
 by the `on-notified_` method, which overrides the default
 implementation in `ServiceResourceProxy`. The `on-notified_` method
 simply forwards the notification to a channel, which is used by
-the `receive` method.
+the `receive` method. Each notification is handled in its own task, so the
+method shouldn't wait for something that might never happen.
 
 ### A user
 Now that we have implemented the service, we can use it. Create
@@ -444,9 +447,9 @@ install containers on a device. For our purpose the following
 command should work:
 
 ``` shell
-jaguar container install provider provider.toit
-jaguar container install user1 user.toit
-jaguar container install user2 user2.toit
+jag container install provider provider.toit
+jag container install user1 user.toit
+jag container install user2 user2.toit
 ```
 
 This will install the provider and two clients on the device. As
@@ -491,7 +494,7 @@ clients should then stop sending messages.
 You can run the program with:
 
 ``` shell
-jaguar run -d host spawn.toit
+jag run -d host spawn.toit
 ```
 
 ## Conclusion
