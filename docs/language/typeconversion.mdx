@@ -108,14 +108,13 @@ main:
   print fix2  // => 3.142
 
   // Convert a fixed point number to a floating point
-  // number.  The long number is the consequence of working
-  // with floating-point numbers.
-  print fix2.to-float  // => 3.1419999999999999041
+  // number.
+  print fix2.to-float  // => 3.142
 
   // Convert a fixed point number to an integer, rounding
   // towards zero.
   print fix2.to-int  // => 3, rounding towards zero.
-  print (-fix2).to-int  // => 3, rounding towards zero.
+  print (-fix2).to-int  // => -3, rounding towards zero.
 
   // Convert a string to a fixed point number.
   fix3 := FixedPoint "3.1415"
