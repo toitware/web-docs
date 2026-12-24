@@ -148,7 +148,9 @@ class Joystick:
   // ...
 
   read-position_ reg/int -> float:
-    value := registers_.read-i16-be reg
+    value := registers_.read-u16-be reg
+    // The center position is in the middle of the range. Move it to 0.
+    value -= int.MAX-16
     // Perform floating-point division to get to [-1..1] range.
     return value.to-float / int.MAX-16
 ```
@@ -254,6 +256,8 @@ class Joystick:
 
   read-position_ reg/int -> float:
     value := registers_.read-u16-be reg
+    // The center position is in the middle of the range. Move it to 0.
+    value -= int.MAX-16
     // Perform floating-point division to get to [-1..1] range.
     return value.to-float / int.MAX-16
 ```
