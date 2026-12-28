@@ -50,16 +50,16 @@ computers.
 - 1 \* 1 == 1
 
 We can use the bitwise "and" operation with a mask value
-as follows. Let's say we want to change bits 3 to 7 in
+as follows. Let's say we want to change bits 3 to 6 in
 a value (bits are counted from the right, starting with
-0). We can make a mask that has ones in positions 3 to 7. Binary numbers are written with 0b in Toit, and we
+0). We can make a mask that has ones in positions 3 to 6. Binary numbers are written with 0b in Toit, and we
 can insert underscores anywhere we want to improve
 readability.
 
 `MASK := 0b000000000_1111_000`
 
 This mask value has zeros everywhere except in the area
-we are interested in, positions 3 to 7. For every mask
+we are interested in, positions 3 to 6. For every mask
 there is the opposite mask, with all the bits reversed:
 
 `ANTI-MASK ::= 0b111111111_0000_111`
@@ -69,9 +69,9 @@ tilde (~) operator:
 
 `ANTI-MASK ::= ~MASK // This does the same.`
 
-Now if we want to change the bits 3-7 in a value to
+Now if we want to change the bits 3-6 in a value to
 be 1010 regardless of what they were before we start
-by zeroing bits 3-7. This can be done with the
+by zeroing bits 3-6. This can be done with the
 anti-mask:
 
 ```
@@ -87,7 +87,7 @@ new value  101010101_0000_010
                      ^^^^------- the zeroed bits are here.
 ```
 
-The masking operation has zeroed the bits from 3-7, while the
+The masking operation has zeroed the bits from 3-6, while the
 other bits in the value are untouched.
 
 ## The "or" operation
@@ -101,7 +101,7 @@ with the vertical pipe sign "|".
 - 1 | 0 == 1
 - 1 | 1 == 1
 
-Let's say we want to set bits 3-7 to 1100. We would use
+Let's say we want to set bits 3-6 to 1100. We would use
 an "or" operation on a number with the bits in that place
 and zeroes in all other places.
 

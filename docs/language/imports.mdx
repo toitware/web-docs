@@ -13,7 +13,7 @@ For example:
 ```
 import math
 import net.tcp as network
-import encodings.json show encode
+import encoding.json show encode
 import .other
 ```
 
@@ -74,15 +74,15 @@ The compiler has a mapping from identifier to location. The first
 identifier in the segment list is used to find a folder or file. After that,
 the local and global resolution works the same. That is, a global import
 can dot into sub-folders the same way as for local imports. A common
-use of dotting is for the JSON library which is a sub-folder of encodings:
+use of dotting is for the JSON library which is a sub-folder of `encoding`:
 
 ```
-import encodings.json
+import encoding.json
 ```
 
 Once imported, all global elements of the imported library are available
 through a prefix. By default the prefix is the last identifier of the
-segment list. In the case of the `encodings.json` import above, the prefix
+segment list. In the case of the `encoding.json` import above, the prefix
 would thus be `json`, and one could call `json.parse` to call the
 top-level `parse` function of that library ([toitdoc](<https://libs.toit.io/encoding/json/library-summary#parse(1%2C0%2C0%2C)>)).
 
@@ -197,7 +197,7 @@ print-hello:
   print "hello"
 ```
 
-When this library is imported, the importee sees two entries: `cos` and
+When this library is imported, the importer sees two entries: `cos` and
 `print-hello`. For example, let's say this library is imported locally
 as follows:
 

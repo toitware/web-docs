@@ -6,8 +6,8 @@ convention](../sdk/toitdoc) section.
 
 ## Whitespace and indentation
 
-Toit uses whitespace and indentation to construct the code structure:
-comment. For example:
+Toit uses whitespace and indentation to construct the code structure.
+For example:
 
 ```
 // Defines globals first, and then uses main function to
@@ -52,7 +52,7 @@ In Toit, a single line comment begins with a double slash `//` followed by the c
 // This is a single line comment in Toit.
 ```
 
-For multi-line comments, use `*/`.
+For multi-line comments, use `/*` and `*/`.
 
 ```
 /*
@@ -532,10 +532,10 @@ Thus the following pairs of lines are equivalent:
 
 ```
   c3 := x + 1 <= y * 2
-  c4 := (x + 1) >= (y * 2)
+  c4 := (x + 1) <= (y * 2)
 
   c5 := x + 1 <= y & -2
-  c6 := (x + 1) >= (y & -2)  // Equivalent in Toit, not in C.
+  c6 := (x + 1) <= (y & -2)  // Equivalent in Toit, not in C.
 ```
 
 The comparison operators form a group with ternary and other
@@ -678,7 +678,7 @@ equivalently:
   angle-2 := (atan2 x y)
 
   condition-1 := condition-a and condition-b
-  condition-2 := (condition-1 and condition-b)
+  condition-2 := (condition-a and condition-b)
 ```
 
 Assignment operators are only allowed at the start of statements and
