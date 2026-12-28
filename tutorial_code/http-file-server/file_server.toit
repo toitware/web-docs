@@ -1,5 +1,6 @@
 import host.file
 import host.directory
+import encoding.url
 import http
 import net
 
@@ -53,18 +54,20 @@ main:
   port := server-socket.local-address.port
   print "Listening on http://localhost:$port/"
 
-  clients := []
-  server := http.Server
+  // A browser keeps its connections open. With only one task, the server
+  // couldn't serve anybody else during that time.
+  server := http.Server --max-tasks=5
   task::
     server.listen server-socket:: | request/http.RequestIncoming response-writer/http.ResponseWriter |
       // Note that we are not sanitizing the path here.  This is a security
       // risk, as it allows a client to access files outside of the current
       // directory.
-      path := "./$request.path"
+      request-path := request.query.resource
+      path := "./$request-path"
       if file.is-file path:
-        serve-file request.path response-writer
+        serve-file request-path response-writer
       else if file.is-directory path:
-        serve-directory request.path response-writer
+        serve-directory request-path response-writer
       else:
         response-writer.write-headers http.STATUS-NOT-FOUND --message="Not Found"
       response-writer.close
@@ -100,8 +103,7 @@ serve-directory request-path/string writer/http.ResponseWriter:
     """
   while entry := stream.next:
     entry-path := "$path/$entry"
-    prefix := request-path.trim --right "/"
-    entry-request-path := "$prefix/$entry"
+    entry-request-path := encode-path "$(request-path.trim --right "/")/$entry"
     if file.is-directory entry-path:
       writer.out.write """
         <div class="directory">
@@ -119,3 +121,8 @@ serve-directory request-path/string writer/http.ResponseWriter:
     </body>
     </html>
   """
+
+// Encodes characters, like spaces, that can't be in a URL.
+encode-path path/string -> string:
+  segments := path.split "/"
+  return (segments.map: url.encode it).join "/"

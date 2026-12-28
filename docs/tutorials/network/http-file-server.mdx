@@ -57,6 +57,7 @@ and constants:
 ``` toit
 import host.file
 import host.directory
+import encoding.url
 import http
 import net
 
@@ -75,18 +76,20 @@ main:
   port := server-socket.local-address.port
   print "Listening on http://localhost:$port/"
 
-  clients := []
-  server := http.Server
+  // A browser keeps its connections open. With only one task, the server
+  // couldn't serve anybody else during that time.
+  server := http.Server --max-tasks=5
   task::
     server.listen server-socket:: | request/http.RequestIncoming response-writer/http.ResponseWriter |
       // Note that we are not sanitizing the path here.  This is a security
       // risk, as it allows a client to access files outside of the current
       // directory.
-      path := "./$request.path"
+      request-path := request.query.resource
+      path := "./$request-path"
       if file.is-file path:
-        serve-file request.path response-writer
+        serve-file request-path response-writer
       else if file.is-directory path:
-        serve-directory request.path response-writer
+        serve-directory request-path response-writer
       else:
         response-writer.write-headers http.STATUS-NOT-FOUND --message="Not Found"
       response-writer.close
@@ -97,7 +100,9 @@ port. It then creates a `Server` object and starts listening for incoming
 connections.
 
 Depending on the path of the request, we either serve a file, a directory
-listing, or a 404 error.
+listing, or a 404 error. We use `request.query.resource` instead of
+`request.path`, since the latter contains the path as it was sent by the
+client. For example, it has `%20` instead of a space.
 
 The `serve-file` function is implemented as follows:
 
@@ -105,8 +110,8 @@ The `serve-file` function is implemented as follows:
 serve-file request-path/string writer/http.ResponseWriter:
   path := "./$request-path"
   // Serve the file as binary data.
-  writer.headers.add "content_type" "application/octet-stream"
-  writer.headers.add "content_length" "$(file.size path)"
+  writer.headers.add "Content-Type" "application/octet-stream"
+  writer.headers.add "Content-Length" "$(file.size path)"
   stream := file.Stream.for-read path
   try:
     writer.out.write-from stream.in
@@ -125,7 +130,7 @@ serve-directory request-path/string writer/http.ResponseWriter:
   // List the directory contents.
   path := "./$request-path"
   stream := directory.DirectoryStream path
-  writer.headers.add "content_type" "text/html"
+  writer.headers.add "Content-Type" "text/html"
   writer.out.write """
     <!DOCTYPE html>
     <html>
@@ -141,8 +146,7 @@ serve-directory request-path/string writer/http.ResponseWriter:
     """
   while entry := stream.next:
     entry-path := "$path/$entry"
-    prefix := request-path.trim --right "/"
-    entry-request-path := "$prefix/$entry"
+    entry-request-path := encode-path "$(request-path.trim --right "/")/$entry"
     if file.is-directory entry-path:
       writer.out.write """
         <div class="directory">
@@ -160,11 +164,17 @@ serve-directory request-path/string writer/http.ResponseWriter:
     </body>
     </html>
   """
+
+// Encodes characters, like spaces, that can't be in a URL.
+encode-path path/string -> string:
+  segments := path.split "/"
+  return (segments.map: url.encode it).join "/"
 ```
 
 Most of the function consists of HTML code. The key part is the
 `while` loop. For each entry in the directory we check if it is a
-file or a directory. We then generate the appropriate HTML.
+file or a directory. We then generate the appropriate HTML. File names may
+contain characters that aren't allowed in URLs, so the links are encoded.
 
 ## CSS
 There are many ways to render a directory listing. We have chosen to

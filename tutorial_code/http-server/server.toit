@@ -16,9 +16,20 @@ main:
       response-writer.out.write INDEX-HTML
     else if request.path == "/ws":
       web-socket := server.web-socket request response-writer
-      clients.add web-socket
-      while data := web-socket.receive:
-        clients.do: it.send data
-      clients.remove web-socket
+      // The result is null if the request isn't a WebSocket request.
+      if web-socket: chat web-socket clients
     else:
       response-writer.write-headers http.STATUS-NOT-FOUND --message="Not Found"
+
+chat web-socket/http.WebSocket clients/List -> none:
+  clients.add web-socket
+  try:
+    while data := web-socket.receive:
+      // Use a copy, since clients can come and go while we are sending.
+      clients.copy.do: | client/http.WebSocket |
+        // A client that is gone, or that doesn't read its messages, must not
+        // affect the others.
+        exception := catch: with-timeout --ms=5_000: client.send data
+        if exception: clients.remove client
+  finally:
+    clients.remove web-socket

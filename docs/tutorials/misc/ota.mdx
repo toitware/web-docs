@@ -138,7 +138,7 @@ ENVELOPE_URL := https://github.com/toitlang/toit/releases/download/$(VERSION)/fi
 .PHONY: all
 all: ota.bin
 
-# Always repuild the firmware envelope since we modify it.
+# Always rebuild the firmware envelope since we modify it.
 .PHONY: firmware.envelope
 firmware.envelope: firmware.envelope.gz
 	gunzip -c firmware.envelope.gz > firmware.envelope
@@ -199,6 +199,7 @@ UPDATE-URL := "http://<YOUR_IP>:8000/ota.bin"
 
 install-firmware reader/io.Reader -> none:
   firmware-size := reader.content-size
+  if not firmware-size: throw "The server didn't send the size of the firmware"
   print "installing firmware with $firmware-size bytes"
   written-size := 0
   writer := firmware.FirmwareWriter 0 firmware-size
@@ -221,6 +222,8 @@ main:
   client := http.Client network
   try:
     response := client.get --uri=UPDATE-URL
+    if response.status-code != http.STATUS-OK:
+      throw "Download failed: $response.status-code $response.status-message"
     install-firmware response.body
   finally:
     client.close
@@ -238,6 +241,9 @@ Flashing the firmware consists of three steps:
 1. Create a `FirmwareWriter` with the size of the firmware.
 2. Write the firmware to the writer.
 3. Commit the writer.
+
+The commit verifies the image. If it is incomplete or corrupt, then `commit`
+throws an exception and the device keeps running the old firmware.
 
 Finally, when the firmware is flashed, we call `firmware.upgrade` to
 reboot the device and run the new firmware.
