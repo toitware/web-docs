@@ -1,0 +1,259 @@
+# Ethernet
+
+In this tutorial you will learn how to connect an ESP32 board to a wired
+Ethernet network with Toit, including how to configure the 50 MHz RMII
+clock pin directly from Toit code.
+
+## Prerequisites
+
+We assume that you have set up your development environment as described
+in [the IDE tutorial](/tutorials/setup/ide) and that you are familiar with
+flashing your device and running Toit programs with Jaguar (see
+[Hello world](/tutorials/setup/firstprogram)).
+
+In the last section we also refer to [containers](/tutorials/containers)
+and [services](/tutorials/containers/services) to share an Ethernet
+connection across multiple programs.
+
+## Single-container example
+
+Wired Ethernet on the ESP32 is provided by the standard library
+`esp32.net.ethernet`, and applications open a connection through
+`net.ethernet`.
+
+The example below is configured for an **Olimex ESP32-POE** (WROOM)
+board, which uses a LAN8720 PHY, powers the PHY through GPIO 12, and
+needs the ESP32 to output the 50 MHz RMII clock on GPIO 17.
+
+Create a file `ethernet.toit`:
+
+<!-- SKIP CODE: --mac-clock-out requires a Toit SDK with runtime RMII clock selection (toitlang/toit#3900). -->
+```toit
+import gpio
+import net.ethernet
+import esp32.net.ethernet as esp32
+
+main:
+  // Power on the Ethernet PHY (Olimex ESP32-POE uses GPIO 12).
+  power := gpio.Pin --output 12
+  power.set 1
+
+  provider := esp32.EthernetServiceProvider.mac-esp32
+      --phy-chip=esp32.PHY-CHIP-LAN8720
+      --phy-address=0
+      --mac-mdc=23
+      --mac-mdio=18
+      --mac-clock-out=17
+  provider.install
+
+  network := ethernet.open
+  try:
+    print "Connected with IP: $network.address"
+  finally:
+    network.close
+    provider.uninstall
+    power.close
+```
+
+Because the program specifies `--mac-clock-out=17` at runtime, it works
+with the standard `esp32` (or `esp32-spiram`) firmware envelope — no
+special `eth-clk-out` envelope is required.
+
+<Note>
+
+If your board has a dedicated PHY power-control pin (such as GPIO 12 on
+the Olimex ESP32-POE, GPIO 5 on the Olimex ESP32-GATEWAY, or GPIO 4 on
+the LilyGO T-Internet-COM), turn it on **before** calling `ethernet.open`
+so the PHY is powered when the Ethernet driver initializes.
+
+</Note>
+
+## Configuring the RMII clock
+
+The ESP32's internal Ethernet MAC and the external PHY share a 50 MHz
+RMII reference clock. Depending on the board design, either an external
+oscillator feeds this clock into the ESP32 on GPIO 0, or the ESP32
+generates and outputs the clock itself.
+
+`esp32.EthernetServiceProvider.mac-esp32` provides three overloaded
+constructors to control the RMII clock:
+
+### Firmware default (no clock argument)
+
+```toit
+import esp32.net.ethernet as esp32
+
+main:
+  provider := esp32.EthernetServiceProvider.mac-esp32
+      --phy-chip=esp32.PHY-CHIP-LAN8720
+      --phy-address=0
+      --mac-mdc=23
+      --mac-mdio=18
+  provider.install
+```
+
+Defers to the firmware's `CONFIG_TOIT_ETHERNET_CLOCK_OUT_GPIO`
+Kconfig option. On standard ESP32 envelopes this is `-1`, meaning the
+ESP32 expects an external clock on GPIO 0. On the prebuilt
+`esp32-eth-clk-out*` and `esp32-sedisto` envelopes it defaults to
+clock output on GPIO 0 or GPIO 17.
+
+### ESP32 clock output (`--mac-clock-out`)
+
+<!-- SKIP CODE: --mac-clock-out requires a Toit SDK with runtime RMII clock selection (toitlang/toit#3900). -->
+```toit
+import esp32.net.ethernet as esp32
+
+main:
+  provider := esp32.EthernetServiceProvider.mac-esp32
+      --phy-chip=esp32.PHY-CHIP-LAN8720
+      --phy-address=0
+      --mac-mdc=23
+      --mac-mdio=18
+      --mac-clock-out=17
+  provider.install
+```
+
+Configures the ESP32 to generate the 50 MHz RMII clock on the given
+pin. The ESP32 hardware only supports clock output on **GPIO 0, 16,
+or 17**; passing any other pin throws `INVALID_ARGUMENT`.
+
+### Explicit external clock input (`--mac-clock-in`)
+
+<!-- SKIP CODE: --mac-clock-in requires a Toit SDK with runtime RMII clock selection (toitlang/toit#3900). -->
+```toit
+import esp32.net.ethernet as esp32
+
+main:
+  provider := esp32.EthernetServiceProvider.mac-esp32
+      --phy-chip=esp32.PHY-CHIP-LAN8720
+      --phy-address=0
+      --mac-mdc=23
+      --mac-mdio=18
+      --mac-clock-in=0
+  provider.install
+```
+
+Explicitly selects an external RMII clock on **GPIO 0**, overriding
+any firmware `CONFIG_TOIT_ETHERNET_CLOCK_OUT_GPIO` default. Passing
+any pin other than `0` throws `INVALID_ARGUMENT`.
+
+In all three modes, the resolved clock GPIO is automatically reserved in
+Toit's GPIO pool while Ethernet is open. If another part of your program
+holds that pin, opening Ethernet throws `ALREADY_IN_USE`.
+
+### ESP-IDF 6 and `eth-clk-out` envelopes
+
+ESP-IDF 6 removed the old compile-time `CONFIG_ETH_RMII_CLK_OUTPUT`
+Kconfig option in favor of runtime EMAC configuration. In Toit:
+
+- New programs should pass `--mac-clock-out` (or `--mac-clock-in=0`)
+  directly to `EthernetServiceProvider.mac-esp32` and use the standard
+  `esp32` or `esp32-spiram` envelope.
+- For backwards compatibility with existing programs that do not pass a
+  clock argument, Toit provides the `CONFIG_TOIT_ETHERNET_CLOCK_OUT_GPIO`
+  Kconfig option (default `-1`). The prebuilt
+  [envelope variants](https://github.com/toitlang/envelopes/tree/main/variants)
+  `esp32-eth-clk-out0`, `esp32-eth-clk-out0-spiram`,
+  `esp32-eth-clk-out17`, `esp32-eth-clk-out17-spiram`, and
+  `esp32-sedisto` set this option to `0` or `17`.
+
+If you build a [custom envelope](/tutorials/misc/custom-envelope) and
+want a different firmware-level default, set
+`CONFIG_TOIT_ETHERNET_CLOCK_OUT_GPIO` in `sdkconfig.defaults` to `0`,
+`16`, or `17` (or `-1` for external clock on GPIO 0).
+
+## Common boards
+
+The built-in ESP32 MAC supports the `PHY-CHIP-LAN8720`,
+`PHY-CHIP-IP101`, and `PHY-CHIP-DP83848` PHY chips.
+
+| Board | PHY chip | PHY addr | MDC | MDIO | Clock argument | PHY power pin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Olimex ESP32-POE (WROOM) | `PHY-CHIP-LAN8720` | `0` | `23` | `18` | `--mac-clock-out=17` | GPIO 12 (high) |
+| Olimex ESP32-POE (WROVER) | `PHY-CHIP-LAN8720` | `0` | `23` | `18` | `--mac-clock-out=0` | GPIO 12 (high) |
+| Olimex ESP32-GATEWAY (WROOM) | `PHY-CHIP-LAN8720` | `0` | `23` | `18` | `--mac-clock-out=17` | GPIO 5 (high) |
+| Olimex ESP32-GATEWAY (WROVER) | `PHY-CHIP-LAN8720` | `0` | `23` | `18` | `--mac-clock-out=0` | GPIO 5 (high) |
+| LilyGO T-Internet-COM | `PHY-CHIP-LAN8720` | `0` | `23` | `18` | `--mac-clock-out=0` | GPIO 4 (high) |
+| External 50 MHz oscillator (e.g. ESP32-Ethernet-Kit, WT32-ETH01) | Board-specific | Board-specific | Board-specific | Board-specific | `--mac-clock-in=0` (or omit on standard envelope) | Board-specific |
+
+## SPI Ethernet (W5500)
+
+Boards without an internal ESP32 MAC (such as ESP32-C3, ESP32-C6, or
+ESP32-S3) can use an external W5500 SPI Ethernet controller via
+`esp32.EthernetServiceProvider.w5500`:
+
+```toit
+import spi
+import esp32.net.ethernet as esp32
+
+main:
+  bus := spi.Bus
+      --mosi=23
+      --miso=19
+      --clock=18
+  provider := esp32.EthernetServiceProvider.w5500
+      --bus=bus
+      --frequency=10_000_000
+      --cs=5
+      --interrupt=4
+  provider.install
+```
+
+## Sharing Ethernet across containers
+
+In the first example the Ethernet provider ran inside the same container
+as the application. To let multiple containers share the Ethernet
+connection concurrently, install the provider in its own container.
+
+Create `provider.toit`:
+
+<!-- SKIP CODE: --mac-clock-out requires a Toit SDK with runtime RMII clock selection (toitlang/toit#3900). -->
+```toit
+import gpio
+import esp32.net.ethernet as esp32
+
+// Keep the PHY power pin active for the lifetime of the provider container.
+power/gpio.Pin? := null
+
+main:
+  power = gpio.Pin --output 12
+  power.set 1
+
+  provider := esp32.EthernetServiceProvider.mac-esp32
+      --phy-chip=esp32.PHY-CHIP-LAN8720
+      --phy-address=0
+      --mac-mdc=23
+      --mac-mdio=18
+      --mac-clock-out=17
+  provider.install
+```
+
+Install the provider container on the device so it starts automatically
+at boot:
+
+```shell
+jag container install ethernet provider.toit
+```
+
+Other containers can now open the shared Ethernet connection with
+`ethernet.open`:
+
+```toit
+import net
+import net.ethernet
+
+main:
+  network := ethernet.open
+  try:
+    use network
+  finally:
+    network.close
+
+use network/net.Client:
+  print "Connected with IP: $network.address"
+```
+
+Because `EthernetServiceProvider` registers with
+`ServiceProvider.PRIORITY-PREFERRED`, calling `net.open` will also
+prefer Ethernet when the provider is installed.
